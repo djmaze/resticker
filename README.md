@@ -248,6 +248,26 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
 ```
 
+### Example: Heartbeat monitoring
+
+Post commands only run when a backup runs. To also get alerted when backups stop running (container stopped, cron never fires, restic hangs), ping a heartbeat monitor with the `curl` already in the image. This works with any Healthchecks.io-compatible ping URL (for example [Healthchecks.io](https://healthchecks.io/) or [Heartbell](https://heartbell.dev/?ref=resticker-docs)):
+
+```yaml
+services:
+  backup:
+    # ...
+    environment:
+      # ...
+      PRE_COMMANDS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null https://hc-ping.com/your-uuid/start || true
+      POST_COMMANDS_SUCCESS: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null https://hc-ping.com/your-uuid || true
+      POST_COMMANDS_FAILURE: |-
+        curl -fsS -m 10 --retry 5 -o /dev/null https://hc-ping.com/your-uuid/fail || true
+```
+
+The monitor alerts you on `/fail`, when a run started but never finished, and when no run arrives on schedule. `|| true` keeps an unreachable monitor from failing the backup, since a failing `PRE_COMMANDS` command aborts it.
+
 ### Example: Send notifications
 
 The Resticker docker image does not contain any tools for sending notifications, apart from `curl`. You should thus connect a second container for that purpose. For example, this is how mail notifications can be sent using [apprise-microservice](https://github.com/djmaze/apprise-microservice):
